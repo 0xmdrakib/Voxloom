@@ -40,6 +40,8 @@
 !/website/dist/
 /website/dist/*
 !/website/dist/index.html
+!/website/dist/favicon.ico
+!/website/dist/favicon.png
 !/website/dist/site.js
 !/website/dist/style.css
 !/website/dist/download.json
