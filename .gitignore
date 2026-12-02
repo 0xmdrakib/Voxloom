@@ -1,6 +1,7 @@
 # Publish source and intentionally public website assets only.
 /*
 !/.gitignore
+!/vercel.json
 !/README.md
 !/LICENSE
 !/THIRD-PARTY-NOTICES.md
