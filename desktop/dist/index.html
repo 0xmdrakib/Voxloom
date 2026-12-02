@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Voxloom Studio</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script src="studio.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-wrap app-bar">
+      <div class="brand"><img src="mark.svg" alt="" width="36" height="36"><span>Voxloom<span class="brand-dot">.</span></span></div>
+      <nav aria-label="Workspace">
+        <button type="button" class="nav selected" data-page="studio" aria-current="page"><i data-icon="wave"></i><span>Studio</span></button>
+        <button type="button" class="nav" data-page="models"><i data-icon="layers"></i><span>Model library</span></button>
+        <button type="button" class="nav" data-page="recordings"><i data-icon="folder"></i><span>Recordings</span></button>
+      </nav>
+      <div class="engine"><i data-icon="shield"></i> Local engine</div>
+    </div>
+  </header>
+
+  <main class="app-wrap">
+    <section id="page-studio" class="page" aria-labelledby="studio-title">
+      <div class="heading">
+        <p class="eyebrow"><i data-icon="wave"></i> Voice workspace</p>
+        <h1 id="studio-title">Voice <em>studio</em></h1>
+        <p>Write an English script and generate a WAV on this PC.</p>
+      </div>
+      <form id="generate-form" class="studio-grid">
+        <article class="card composer">
+          <div class="card-title"><span class="icon-box"><i data-icon="text"></i></span><div><h2>Script</h2><p>Write the words you want to hear.</p></div></div>
+          <label class="sr-only" for="script">English script</label>
+          <textarea id="script" name="text" maxlength="3000" placeholder="Type or paste your English script…" required></textarea>
+          <div class="meta"><button type="button" id="example" class="text-button">Use example</button><span id="count">0 / 3,000</span></div>
+        </article>
+        <article class="card setup">
+          <div class="card-title"><span class="icon-box icon-box--blue"><i data-icon="sliders"></i></span><div><h2>Voice setup</h2><p>Choose a model and a reference.</p></div></div>
+          <label for="model">Model</label>
+          <select id="model" name="model" required aria-describedby="model-hint"><option value="">Loading models…</option></select>
+          <p id="model-hint" class="field-hint" hidden>Install a voice model once to start generating audio.</p>
+          <button type="button" class="text-button model-link" data-go="models">Browse model library</button>
+          <label for="reference">Voice reference <span>(optional)</span></label>
+          <div class="upload-field">
+            <input id="reference" class="sr-only" type="file" name="reference" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm">
+            <label class="upload" for="reference"><i data-icon="upload"></i><strong id="reference-name">Choose an audio file</strong><span>6–15 seconds of clear speech</span></label>
+          </div>
+          <button type="button" id="clear-reference" class="text-button" hidden>Clear reference</button>
+          <button type="submit" class="primary" id="generate-button" disabled><i data-icon="spark"></i> Generate audio</button>
+        </article>
+      </form>
+      <article class="card result" aria-live="polite">
+        <div class="card-title"><span class="icon-box icon-box--blue"><i data-icon="headphones"></i></span><div><h2>Output</h2><p id="generation-status">Your generated audio will appear here.</p></div></div>
+        <div id="player" hidden><audio id="audio" controls preload="metadata"></audio><a id="save-audio" class="secondary" download><i data-icon="download"></i> Download WAV</a></div>
+      </article>
+    </section>
+
+    <section id="page-models" class="page" aria-labelledby="library-title" hidden>
+      <div class="heading">
+        <p class="eyebrow"><i data-icon="layers"></i> Model library</p>
+        <h1 id="library-title">Find your <em>model</em></h1>
+        <p>Pick an English voice model and download it once from Hugging Face.</p>
+      </div>
+      <aside class="library-guide" aria-labelledby="guide-title">
+        <span class="icon-box icon-box--blue"><i data-icon="download"></i></span>
+        <div>
+          <h2 id="guide-title">Get your first model</h2>
+          <p>Choose a model below and select <strong>Download model</strong>. When it’s ready, choose <strong>Use model</strong> to open Studio. You can generate offline after that.</p>
+        </div>
+      </aside>
+      <div class="toolbar">
+        <label class="search"><i data-icon="search"></i><span class="sr-only">Search models</span><input id="search" type="search" placeholder="Search models…"></label>
+        <div id="filters" class="filters" role="group" aria-label="Model categories">
+          <button type="button" class="chip active" data-filter="all" aria-pressed="true">All models</button>
+          <button type="button" class="chip" data-filter="Lightweight" aria-pressed="false">Lightweight</button>
+          <button type="button" class="chip" data-filter="Expressive" aria-pressed="false">Expressive</button>
+          <button type="button" class="chip" data-filter="Studio" aria-pressed="false">Studio</button>
+          <button type="button" class="chip" data-filter="installed" aria-pressed="false">Installed</button>
+        </div>
+      </div>
+      <p id="model-status" class="hint" aria-live="polite"></p>
+      <div id="model-cards" class="model-grid"></div>
+    </section>
+
+    <section id="page-recordings" class="page" aria-labelledby="recordings-title" hidden>
+      <div class="heading">
+        <p class="eyebrow"><i data-icon="folder"></i> Recordings</p>
+        <h1 id="recordings-title">Your <em>recordings</em></h1>
+        <p>Play or download the WAV files saved on this PC.</p>
+      </div>
+      <div id="recording-list" class="card recording-list" aria-live="polite"></div>
+      <audio id="recording-player" controls hidden preload="metadata"></audio>
+    </section>
+  </main>
+</body>
+</html>
