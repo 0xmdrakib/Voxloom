@@ -36,6 +36,7 @@
 
 /website/*
 !/website/README.md
+!/website/vercel.json
 !/website/dist/
 /website/dist/*
 !/website/dist/index.html

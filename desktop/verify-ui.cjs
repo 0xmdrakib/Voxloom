@@ -4,19 +4,31 @@ const path = require('node:path');
 const { chromium } = require(process.env.VOXLOOM_PLAYWRIGHT
   ? path.join(process.env.VOXLOOM_PLAYWRIGHT, 'playwright')
   : 'playwright');
-const screenshots = path.join('output', 'playwright', 'v0.2.0');
-const site = 'http://127.0.0.1:7870/';
+const screenshots = process.env.VOXLOOM_SCREENSHOTS || path.join('output', 'playwright', 'v0.2.0');
+const site = process.env.VOXLOOM_SITE_URL || 'http://127.0.0.1:7870/';
 const studio = 'http://127.0.0.1:7871/';
+const websiteOnly = process.argv.includes('--website-only');
 fs.mkdirSync(screenshots, { recursive: true });
 
-async function capture(page, name) {
+async function capture(page, name, fullPage = true) {
   await page.evaluate(() => document.fonts.ready);
   const dimensions = await page.evaluate(() => ({
     view: document.documentElement.clientWidth,
     content: document.documentElement.scrollWidth,
   }));
   assert.ok(dimensions.content <= dimensions.view + 1, name + ' has horizontal overflow');
-  await page.screenshot({ path: path.join(screenshots, name + '.png'), fullPage: true });
+  await page.screenshot({ path: path.join(screenshots, name + '.png'), fullPage });
+}
+
+async function checkAnchor(page, id) {
+  await page.waitForFunction(id => {
+    const header = document.querySelector('.site-header').getBoundingClientRect();
+    const section = document.getElementById(id);
+    const heading = document.getElementById(section.getAttribute('aria-labelledby'));
+    const offset = parseFloat(getComputedStyle(section).scrollMarginTop);
+    return Math.abs(section.getBoundingClientRect().top - header.bottom - offset) <= 2 &&
+      heading.getBoundingClientRect().bottom <= window.innerHeight;
+  }, id);
 }
 
 async function checkWebsite(page, width, activate) {
@@ -47,16 +59,29 @@ async function checkWebsite(page, width, activate) {
   })), true, 'Requirements labels and values should not overlap');
 
   await capture(page, 'website-' + width);
+  await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+  await page.waitForFunction(() => window.scrollY >= 500);
+  const header = page.getByRole('banner');
+  assert.ok(Math.abs((await header.boundingBox()).y) <= 1, 'Header should stay at the top when scrolling');
+  await capture(page, 'website-scrolled-' + width, false);
+
   if (width <= 760) {
     await activate(page.getByRole('button', { name: 'Open menu' }));
     await page.getByRole('navigation', { name: 'Main navigation' }).waitFor({ state: 'visible' });
-    await capture(page, 'website-menu-' + width);
+    await capture(page, 'website-menu-' + width, false);
   }
   await activate(page.getByRole('link', { name: 'Voice models', exact: true }));
   assert.equal(new URL(page.url()).hash, '#models');
+  await checkAnchor(page, 'models');
   if (width <= 760) assert.equal(await page.getByRole('navigation', { name: 'Main navigation' }).isVisible(), false);
+
+  await activate(header.getByRole('link', { name: 'Get Voxloom' }));
+  assert.equal(new URL(page.url()).hash, '#download');
+  await checkAnchor(page, 'download');
   await activate(page.getByText('How do I get a voice model?', { exact: true }));
   await page.getByText('Open Model Library in the app.', { exact: false }).waitFor();
+  await activate(header.getByRole('link', { name: 'Voxloom home' }));
+  await page.waitForFunction(() => window.scrollY < 1);
 }
 
 async function checkStudio(page, width, activate) {
@@ -100,16 +125,16 @@ async function checkStudio(page, width, activate) {
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', args: ['--no-proxy-server'] });
   try {
-    for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 980]]) {
+    for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [937, 840], [1440, 980]]) {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const activate = locator => width < 900 ? locator.tap() : locator.click();
       await checkWebsite(page, width, activate);
-      await checkStudio(page, width, activate);
+      if (!websiteOnly) await checkStudio(page, width, activate);
       assert.deepEqual(errors, []);
-      console.log(width + 'px: website, studio, model library, and recordings passed.');
+      console.log(width + 'px: ' + (websiteOnly ? 'website' : 'website, studio, model library, and recordings') + ' passed.');
       await context.close();
     }
   } finally { await browser.close(); }

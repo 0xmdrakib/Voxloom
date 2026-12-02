@@ -29,10 +29,14 @@
   --body: "DM Sans", "Segoe UI", system-ui, sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
   --gutter: clamp(1rem, 4.15vw, 4.5rem);
+  --header-height: 5rem;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-height) + 1px);
+}
 body {
   margin: 0;
   background: var(--paper);
@@ -86,13 +90,19 @@ a, button, input, summary { -webkit-tap-highlight-color: transparent; }
 }
 .skip-link:focus { transform: translateY(0); }
 
-.site-header { border-bottom: 1px solid var(--line); }
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
 .header-inner {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: 1.5rem;
   align-items: center;
-  min-height: 5rem;
+  min-height: var(--header-height);
 }
 .brand {
   display: inline-flex;
@@ -573,10 +583,11 @@ h1 em, h2 em {
 }
 
 @media (max-width: 760px) {
+  :root { --header-height: 4.2rem; }
+  html:not(.js-ready) { scroll-padding-top: calc(var(--header-height) + 3.75rem); }
   .header-inner {
     position: relative;
     grid-template-columns: 1fr auto auto;
-    min-height: 4.2rem;
   }
   .header-inner .brand { font-size: 1.375rem; }
   .header-inner .brand img { width: 2rem; height: 2rem; }
@@ -604,6 +615,9 @@ h1 em, h2 em {
     align-items: stretch;
     justify-content: stretch;
     gap: 0;
+    max-height: calc(100dvh - var(--header-height) - 1rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     padding: .35rem .85rem;
     border: 1px solid var(--line);
     border-radius: .95rem;
