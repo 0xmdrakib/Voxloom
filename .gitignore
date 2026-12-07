@@ -20,6 +20,7 @@
 !/desktop/AppPaths.cs
 !/desktop/Voxloom.cs
 !/desktop/Voxloom.manifest
+!/desktop/Voxloom.iss
 !/desktop/BUILDING.md
 !/desktop/build.ps1
 !/desktop/models.json

@@ -4,10 +4,13 @@ const path = require('node:path');
 const { chromium } = require(process.env.VOXLOOM_PLAYWRIGHT
   ? path.join(process.env.VOXLOOM_PLAYWRIGHT, 'playwright')
   : 'playwright');
-const screenshots = process.env.VOXLOOM_SCREENSHOTS || path.join('output', 'playwright', 'v0.2.0');
+const screenshots = process.env.VOXLOOM_SCREENSHOTS || path.join('output', 'playwright', 'v0.3.0');
 const site = process.env.VOXLOOM_SITE_URL || 'http://127.0.0.1:7870/';
-const studio = 'http://127.0.0.1:7871/';
+const studio = process.env.VOXLOOM_STUDIO_URL || 'http://127.0.0.1:7871/';
 const websiteOnly = process.argv.includes('--website-only');
+const studioOnly = process.argv.includes('--studio-only');
+const fixtureData = process.env.VOXLOOM_UI_FIXTURE_DATA;
+const sample = path.join('website', 'dist', 'sample.wav');
 fs.mkdirSync(screenshots, { recursive: true });
 
 async function capture(page, name, fullPage = true) {
@@ -15,8 +18,12 @@ async function capture(page, name, fullPage = true) {
   const dimensions = await page.evaluate(() => ({
     view: document.documentElement.clientWidth,
     content: document.documentElement.scrollWidth,
+    overflowing: [...document.querySelectorAll('.card, .model-card, .app-bar nav, dialog[open]')]
+      .filter(element => element.clientWidth && element.scrollWidth > element.clientWidth + 1)
+      .map(element => element.id || element.className),
   }));
   assert.ok(dimensions.content <= dimensions.view + 1, name + ' has horizontal overflow');
+  assert.deepEqual(dimensions.overflowing, [], name + ' has overflowing sections');
   await page.screenshot({ path: path.join(screenshots, name + '.png'), fullPage });
 }
 
@@ -46,6 +53,8 @@ async function checkWebsite(page, width, activate) {
   assert.equal(await page.locator('.site-footer').innerText(), await credit.innerText());
   assert.equal(await page.getByRole('link', { name: 'View GitHub Releases', exact: true }).getAttribute('href'),
     'https://github.com/0xmdrakib/Voxloom/releases/latest');
+  assert.equal(await page.locator('#download p strong').innerText(), 'Voxloom-Setup.exe');
+  assert.match(await page.locator('#release-meta').innerText(), /Windows x64 · Installer EXE and ZIP/);
   assert.equal(await page.locator('.requirements dl > div').evaluateAll(rows => rows.every(row => {
     const textRects = node => {
       const range = document.createRange();
@@ -85,21 +94,49 @@ async function checkWebsite(page, width, activate) {
 }
 
 async function checkStudio(page, width, activate) {
+  const fixtureRecording = `voice-20260101-000000-${width.toString(16).padStart(6, '0')}.wav`;
+  if (fixtureData) {
+    const partialModel = path.join(fixtureData, 'models', 'turbo', '.cache', 'huggingface', 'download');
+    fs.mkdirSync(partialModel, { recursive: true });
+    fs.writeFileSync(path.join(partialModel, 'unfinished.incomplete'), 'fixture');
+    fs.copyFileSync(sample, path.join(fixtureData, 'recordings', fixtureRecording));
+  }
   await page.goto(studio, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Voice studio' }).waitFor();
+  assert.ok(await page.evaluate(() => document.fonts.check('16px "DM Sans"') &&
+    [...document.fonts].filter(font => font.status === 'loaded').length === 2), 'Packaged fonts should load');
   await page.waitForFunction(() => document.getElementById('model').value === 'nano');
   await activate(page.getByRole('button', { name: 'Use example', exact: true }));
   assert.ok((await page.getByLabel('English script').inputValue()).length > 40);
-  await page.getByLabel('English script').fill('A longer script with supporting text for the studio layout.');
-  await page.locator('#reference').setInputFiles({
-    name: 'long-reference-name-without-spaces-' + 'm'.repeat(70) + '.wav',
-    mimeType: 'audio/wav',
-    buffer: fs.readFileSync(path.join('website', 'dist', 'sample.wav')),
-  });
-  assert.match(await page.locator('#reference-name').innerText(), /^long-reference-name/);
-  await capture(page, 'studio-' + width);
-  await activate(page.getByRole('button', { name: 'Clear reference' }));
-  assert.equal(await page.locator('#reference-name').innerText(), 'Choose an audio file');
+  await page.getByLabel('English script').fill('A longer script for the studio layout. ' + 'm'.repeat(210));
+  const dialog = page.getByRole('dialog');
+  if (fixtureData) {
+    await page.locator('#reference').setInputFiles({
+      name: 'long-reference-name-without-spaces-' + 'm'.repeat(70) + '.wav',
+      mimeType: 'audio/wav',
+      buffer: fs.readFileSync(sample),
+    });
+    await page.getByText('Voice profile saved and selected.').waitFor();
+    const voice = page.getByRole('combobox', { name: 'Voice', exact: true });
+    const savedId = await voice.inputValue();
+    assert.match(savedId, /^[a-f0-9]{32}$/);
+    const profile = path.join(fixtureData, 'voice-profiles', savedId);
+    assert.ok(fs.existsSync(path.join(profile, 'source.wav')));
+    await capture(page, 'studio-' + width);
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(await voice.inputValue(), savedId);
+    const deleteProfile = page.getByRole('button', { name: 'Delete profile' });
+    await activate(deleteProfile);
+    await capture(page, 'delete-profile-' + width);
+    await activate(dialog.getByRole('button', { name: 'Cancel' }));
+    assert.equal(await voice.inputValue(), savedId);
+    assert.equal(await deleteProfile.evaluate(button => button === document.activeElement), true);
+    await activate(deleteProfile);
+    await activate(dialog.getByRole('button', { name: 'Delete profile' }));
+    await page.getByText('Voice profile deleted. Built-in voice selected.').waitFor();
+    assert.equal(await voice.inputValue(), '');
+    assert.equal(fs.existsSync(profile), false);
+  } else await capture(page, 'studio-' + width);
 
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await activate(nav.getByRole('button', { name: 'Model library' }));
@@ -113,6 +150,13 @@ async function checkStudio(page, width, activate) {
   await page.getByRole('searchbox', { name: 'Search models' }).fill('');
   await activate(page.locator('#filters').getByRole('button', { name: 'All models', exact: true }));
   await capture(page, 'models-' + width);
+  if (fixtureData) {
+    await activate(page.getByRole('button', { name: 'Remove Chatterbox Turbo' }));
+    await capture(page, 'remove-model-' + width);
+    await activate(dialog.getByRole('button', { name: 'Remove model' }));
+    await page.getByText('Chatterbox Turbo was removed.').waitFor();
+    assert.equal(fs.existsSync(path.join(fixtureData, 'models', 'turbo')), false);
+  }
   await activate(page.locator('[data-model-action="nano"]'));
   await page.getByRole('heading', { name: 'Voice studio' }).waitFor();
   assert.equal(await page.getByLabel('Model', { exact: true }).inputValue(), 'nano');
@@ -120,6 +164,21 @@ async function checkStudio(page, width, activate) {
   await page.getByRole('heading', { name: 'Your recordings' }).waitFor();
   await page.locator('.recording-row').first().waitFor();
   await capture(page, 'recordings-' + width);
+  if (fixtureData) {
+    const row = page.locator(`[data-name="${fixtureRecording}"]`);
+    await activate(row.getByRole('button', { name: /^Play / }));
+    await page.locator('#recording-player').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => !document.querySelector('#recording-player').paused);
+    const download = page.waitForEvent('download');
+    await activate(row.getByRole('button', { name: /^Download / }));
+    assert.equal((await download).suggestedFilename(), fixtureRecording);
+    await activate(row.getByRole('button', { name: /^Delete / }));
+    await capture(page, 'delete-recording-' + width);
+    await activate(dialog.getByRole('button', { name: 'Delete recording' }));
+    await row.waitFor({ state: 'detached' });
+    await page.locator('#recording-player').waitFor({ state: 'hidden' });
+    assert.equal(fs.existsSync(path.join(fixtureData, 'recordings', fixtureRecording)), false);
+  }
 }
 
 (async () => {
@@ -131,10 +190,10 @@ async function checkStudio(page, width, activate) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const activate = locator => width < 900 ? locator.tap() : locator.click();
-      await checkWebsite(page, width, activate);
+      if (!studioOnly) await checkWebsite(page, width, activate);
       if (!websiteOnly) await checkStudio(page, width, activate);
       assert.deepEqual(errors, []);
-      console.log(width + 'px: ' + (websiteOnly ? 'website' : 'website, studio, model library, and recordings') + ' passed.');
+      console.log(width + 'px: ' + (websiteOnly ? 'website' : `${studioOnly ? '' : 'website, '}studio, model library, and recordings`) + ' passed.');
       await context.close();
     }
   } finally { await browser.close(); }

@@ -38,23 +38,28 @@
           <div class="meta"><button type="button" id="example" class="text-button">Use example</button><span id="count">0 / 3,000</span></div>
         </article>
         <article class="card setup">
-          <div class="card-title"><span class="icon-box icon-box--blue"><i data-icon="sliders"></i></span><div><h2>Voice setup</h2><p>Choose a model and a reference.</p></div></div>
+          <div class="card-title"><span class="icon-box icon-box--blue"><i data-icon="sliders"></i></span><div><h2>Voice setup</h2><p>Choose a model and a voice.</p></div></div>
           <label for="model">Model</label>
           <select id="model" name="model" required aria-describedby="model-hint"><option value="">Loading models…</option></select>
           <p id="model-hint" class="field-hint" hidden>Install a voice model once to start generating audio.</p>
           <button type="button" class="text-button model-link" data-go="models">Browse model library</button>
-          <label for="reference">Voice reference <span>(optional)</span></label>
-          <div class="upload-field">
-            <input id="reference" class="sr-only" type="file" name="reference" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm">
-            <label class="upload" for="reference"><i data-icon="upload"></i><strong id="reference-name">Choose an audio file</strong><span>6–15 seconds of clear speech</span></label>
+          <label for="voice-profile">Voice</label>
+          <select id="voice-profile" name="profile_id" aria-describedby="profile-duration" disabled><option value="">Built-in voice</option></select>
+          <div class="profile-detail" id="profile-detail" hidden>
+            <p class="field-hint" id="profile-duration"></p>
+            <button type="button" id="delete-profile" class="secondary danger"><i data-icon="trash"></i> Delete profile</button>
           </div>
-          <button type="button" id="clear-reference" class="text-button" hidden>Clear reference</button>
+          <div class="upload-field">
+            <input id="reference" class="sr-only" type="file" accept=".wav,.mp3,.ogg,.flac,.m4a,.webm" aria-describedby="reference-hint" disabled>
+            <label class="upload" for="reference"><i data-icon="upload"></i><strong>Add voice profile</strong><span id="reference-hint">Upload 6–15 seconds of clear speech</span></label>
+          </div>
+          <p id="profile-status" class="field-hint" role="status"></p>
           <button type="submit" class="primary" id="generate-button" disabled><i data-icon="spark"></i> Generate audio</button>
         </article>
       </form>
       <article class="card result" aria-live="polite">
         <div class="card-title"><span class="icon-box icon-box--blue"><i data-icon="headphones"></i></span><div><h2>Output</h2><p id="generation-status">Your generated audio will appear here.</p></div></div>
-        <div id="player" hidden><audio id="audio" controls preload="metadata"></audio><a id="save-audio" class="secondary" download><i data-icon="download"></i> Download WAV</a></div>
+        <div id="player" hidden><audio id="audio" controls preload="metadata" aria-label="Generated audio"></audio><a id="save-audio" class="secondary" download><i data-icon="download"></i> Download WAV</a><button type="button" id="delete-output" class="secondary danger"><i data-icon="trash"></i> Delete</button></div>
       </article>
     </section>
 
@@ -89,11 +94,22 @@
       <div class="heading">
         <p class="eyebrow"><i data-icon="folder"></i> Recordings</p>
         <h1 id="recordings-title">Your <em>recordings</em></h1>
-        <p>Play or download the WAV files saved on this PC.</p>
+        <p>Play, download, or delete the WAV files saved on this PC.</p>
       </div>
-      <div id="recording-list" class="card recording-list" aria-live="polite"></div>
-      <audio id="recording-player" controls hidden preload="metadata"></audio>
+      <p id="recording-status" class="hint" role="status"></p>
+      <div id="recording-list" class="card recording-list"></div>
+      <audio id="recording-player" controls hidden preload="metadata" aria-label="Saved recording"></audio>
     </section>
   </main>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-detail">
+    <h2 id="delete-title"></h2>
+    <p id="delete-detail"></p>
+    <p id="delete-status" class="field-hint" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-delete" class="secondary" autofocus>Cancel</button>
+      <button type="button" id="confirm-delete" class="primary danger-solid">Delete</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -13,9 +13,10 @@ Voxloom has three views: Studio for text and voice generation, Model Library for
 ## Features
 
 - English text-to-speech with a built-in voice or a short reference recording
-- Model search, download progress, and an installed filter
+- Model search, download progress, and removal of local model files
+- Reusable local voice profiles created from reference audio
 - Local CPU generation with one model loaded at a time
-- Playback and 24 kHz, 16-bit PCM WAV export
+- Playback, deletion, and 24 kHz, 16-bit PCM WAV export
 - A responsive interface with the same color palette and typography as the website
 
 ## Supported models
@@ -30,11 +31,12 @@ All three support English voice cloning. Generation quality and speed vary by mo
 
 ## Getting started
 
-1. Download **Voxloom.exe** from [GitHub Releases](https://github.com/0xmdrakib/Voxloom/releases/latest). The ZIP contains the same EXE.
-2. Open the EXE. On the first run, Voxloom prepares its embedded local engine.
-3. Open **Model Library**, select **Download model**, then select **Use model**.
-4. Enter a script. For voice cloning, add 6–15 seconds of clear speech you have permission to use.
-5. Select **Generate audio** and download the WAV.
+1. Download **Voxloom-Setup.exe** from [Windows releases](https://github.com/0xmdrakib/Voxloom/releases/latest). The ZIP contains the same installer. Run it, then open **Voxloom** from the Start menu.
+2. Open **Model Library**, select **Download model**, then select **Use model**.
+3. Enter a script. For voice cloning, choose **Add voice profile** and upload 6–15 seconds of clear speech you have permission to use. Your profile is available in the **Voice** menu the next time you open Voxloom.
+4. Select **Generate audio**. Use **Recordings** to play, export, or delete the generated WAV.
+
+Use **Remove** in Model Library to free model storage. Select a saved voice in Studio to delete its reference audio. You can uninstall Voxloom in **Settings → Apps → Installed apps**. Your voice profiles, recordings, and downloaded models are kept in `%LOCALAPPDATA%\Voxloom` for future installations.
 
 Use 64-bit Windows 10 or 11 with Microsoft Edge WebView2. We recommend 16 GB RAM and 8 GB of free space for the app and one model. An internet connection is needed to download models. After installation, generation works offline.
 

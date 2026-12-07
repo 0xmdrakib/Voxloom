@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Voxloom")]
 [assembly: AssemblyProduct("Voxloom")]
 [assembly: AssemblyDescription("Local voice studio for Windows")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyVersion(AppPaths.Version + ".0")]
+[assembly: AssemblyFileVersion(AppPaths.Version + ".0")]
 
 internal static class EntryPoint
 {
@@ -45,7 +45,7 @@ internal sealed class StudioWindow : Form
     private Process engine;
     private Control view;
     private bool closing;
-    private bool bundled;
+    private bool releaseBuild;
     private string appRoot;
     private string logPath;
 
@@ -122,13 +122,21 @@ internal sealed class StudioWindow : Form
         {
             if (appRoot == null)
             {
-                var progress = new Progress<int>(percent =>
+                string installed = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "engine");
+                if (File.Exists(Path.Combine(installed, "desktop", "server.py")))
                 {
-                    if (!closing) status.Text = "Preparing Voxloom… " + percent + "%\nSetting up the local voice engine for first use.";
-                });
-                appRoot = await Task.Run(() => AppBundle.Prepare(Application.ExecutablePath, progress));
-                bundled = appRoot != null;
-                if (bundled) AppBundle.RegisterWebViewAssemblies(appRoot);
+                    appRoot = installed;
+                }
+                else
+                {
+                    var progress = new Progress<int>(percent =>
+                    {
+                        if (!closing) status.Text = "Preparing Voxloom… " + percent + "%\nSetting up the local voice engine for first use.";
+                    });
+                    appRoot = await Task.Run(() => AppBundle.Prepare(Application.ExecutablePath, progress));
+                }
+                releaseBuild = appRoot != null;
+                if (releaseBuild) AppBundle.RegisterWebViewAssemblies(appRoot);
                 else appRoot = FindRoot();
             }
             if (closing) return;
@@ -155,7 +163,7 @@ internal sealed class StudioWindow : Form
             config.EnvironmentVariables["VOXLOOM_TOKEN"] = token;
             using (var host = Process.GetCurrentProcess())
                 config.EnvironmentVariables["VOXLOOM_PARENT_PID"] = host.Id.ToString();
-            config.EnvironmentVariables["VOXLOOM_DATA"] = bundled ? local : Path.Combine(runtime, "voxloom-data");
+            config.EnvironmentVariables["VOXLOOM_DATA"] = releaseBuild ? local : Path.Combine(runtime, "voxloom-data");
             config.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
             config.EnvironmentVariables["PYTHONDONTWRITEBYTECODE"] = "1";
             config.EnvironmentVariables["PYTHONPATH"] = Path.Combine(runtime, "chatterbox-env", "Lib", "site-packages") + ";" + Path.Combine(runtime, "chatterbox-source", "src");
@@ -186,11 +194,11 @@ internal sealed class StudioWindow : Form
         }
     }
 
-    // Resolve the WebView2 SDK only after the files embedded in this EXE are available.
+    // Resolve the WebView2 SDK after the installed or embedded engine is available.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private async Task AttachBrowser(string origin, string token, string local)
     {
-        if (bundled) CoreWebView2Environment.SetLoaderDllFolderPath(appRoot);
+        if (releaseBuild) CoreWebView2Environment.SetLoaderDllFolderPath(appRoot);
         var browserView = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
         view = browserView;
         Controls.Add(browserView);
